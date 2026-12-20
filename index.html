@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Warli Studio</title>
+<meta name="claude:search" content="A Warli art editor. Place stamps of Warli people in many actions, animals, birds, trees, plants, tools, huts, vehicles and patterns on a mud-wall canvas, move, resize and rotate them, convert any photo into Warli art, or describe a scene to have it composed. Exports PNG. Also called Warli painting maker, Indian tribal art creator, folk art collage tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1c120d;--panel:#291a12;--line:#4a3022;--cream:#f6ecd8;--muted:#b9a58c;--accent:#e2a43b;--r:10px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--cream);font:14px/1.45 "DM Sans",system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1360px;margin:0 auto;padding:14px 20px 6px}
+h1{font:600 clamp(24px,3.4vw,32px)/1.1 "Fraunces",Georgia,serif;margin:0}
+.top p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:none;border-radius:8px;padding:8px 12px;cursor:pointer;color:var(--cream);font-weight:500;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:var(--accent);color:#2a1a0c;border-color:var(--accent);font-weight:700}
+.btn.pri:disabled{cursor:wait}
+.btn:focus-visible,.cat:focus-visible,.stamp:focus-visible,.tab:focus-visible,.chip:focus-visible,.sw:focus-visible,.seg button:focus-visible{outline:2px solid var(--cream);outline-offset:2px}
+label.file{display:inline-block}
+label.file input{position:absolute;opacity:0;width:1px;height:1px}
+label.file:focus-within{outline:2px solid var(--cream);outline-offset:2px;border-radius:8px}
+</style>
+<div class="top">
+  <div><h1>Warli Studio</h1><p>Build a Warli painting from stamps, or turn a photo or a description into one.</p></div>
+  <div class="acts">
+    <button class="btn" id="undo" disabled title="Undo (Ctrl+Z)">Undo</button>
+    <button class="btn" id="redo" disabled title="Redo (Ctrl+Y)">Redo</button>
+    <label class="file btn" id="openLbl">Open project<input type="file" id="openProj" accept="application/json,.json"></label>
+    <button class="btn" id="saveProj" hidden>Save project</button>
+    <button class="btn pri" id="dl" hidden>Download PNG</button>
+  </div>
+</div>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(320px,410px) minmax(0,1fr);gap:20px;max-width:1360px;margin:0 auto;padding:10px 20px 40px;align-items:start}
+@media(max-width:900px){.app{grid-template-columns:1fr;padding:8px 12px 32px}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;min-width:0}
+@media(min-width:901px){.panel{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;background:#1c120d;padding:3px;border-radius:8px;margin-bottom:12px}
+.tab{border:0;background:none;padding:8px 2px;border-radius:6px;cursor:pointer;color:var(--muted);font-weight:500;font-size:13px}
+.tab[aria-selected=true]{background:var(--accent);color:#2a1a0c;font-weight:700}
+label.f{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px}
+.note{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+</style>
+<main class="app">
+<section class="panel" aria-label="Tools">
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab_stamps">Stamps</button>
+    <button class="tab" role="tab" id="tab_photo">Photo</button>
+    <button class="tab" role="tab" id="tab_describe">Describe</button>
+    <button class="tab" role="tab" id="tab_canvas">Canvas</button>
+  </div>
+
+  <div id="pane_stamps" role="tabpanel">
+    <style>
+      #search{width:100%;background:#1c120d;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+      #search:focus{outline:2px solid var(--accent)}
+      .cats{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+      .cat{border:1px solid var(--line);background:none;border-radius:99px;padding:3px 10px;font-size:12.5px;color:var(--muted);cursor:pointer}
+      .cat[aria-pressed=true]{background:var(--cream);color:#2a1a0c;border-color:var(--cream);font-weight:700}
+      .stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
+      .stamp{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);background:#33201a;border-radius:8px;padding:4px 2px 5px;cursor:pointer;min-width:0}
+      .stamp:hover{border-color:var(--accent);background:#3d261c}
+      .stamp canvas{width:72px;height:72px;pointer-events:none}
+      .stamp span{font-size:11px;line-height:1.15;color:var(--muted);text-align:center;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.3em}
+    </style>
+    <input id="search" type="search" placeholder="Search stamps: peacock, farmer, boat…" aria-label="Search stamps">
+    <div class="cats" id="cats"></div>
+    <div class="stamps" id="stamps"></div>
+    <p class="note">Click a stamp to add it, or drag it onto the canvas.</p>
+  </div>
+
+  <div id="pane_photo" role="tabpanel" hidden>
+    <style>
+      .drop{display:block;border:1.5px dashed var(--muted);border-radius:var(--r);padding:18px 12px;text-align:center;cursor:pointer;color:var(--muted);transition:border-color .15s,background .15s}
+      .drop:hover,.drop.on{border-color:var(--accent);background:#332117;color:var(--cream)}
+      .drop input{position:absolute;opacity:0;width:1px;height:1px}
+      .drop:focus-within{outline:2px solid var(--cream);outline-offset:2px}
+      .drop b{display:block;color:var(--cream)}
+      .seg{display:grid;grid-template-columns:repeat(var(--n,3),1fr);gap:4px}
+      .seg button{border:1px solid var(--line);background:none;border-radius:7px;padding:7px 3px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+      .seg button[aria-pressed=true]{background:var(--cream);color:#2a1a0c;border-color:var(--cream);font-weight:700}
+      .sl{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:8px;margin-top:9px;font-size:12.5px;color:var(--muted)}
+      input[type=range]{width:100%;accent-color:var(--accent)}
+    </style>
+    <label class="drop" id="drop"><input type="file" id="file" accept="image/*"><b>Drop a photo here</b>or click to choose one</label>
+    <div id="phTools" hidden>
+      <label class="f">Use the photo as</label>
+      <div class="seg" id="modeSeg" style="--n:2"><button data-v="layer" aria-pressed="true">Warli picture</button><button data-v="guide" aria-pressed="false">Faint guide to trace</button></div>
+      <div id="convOpts">
+        <label class="f">Style</label>
+        <div class="seg" id="styleSeg" style="--n:4"><button data-v="fig" aria-pressed="true">Figures</button><button data-v="mix" aria-pressed="false">Mixed</button><button data-v="geo" aria-pressed="false">Triangles</button><button data-v="out" aria-pressed="false">Outline</button></div>
+        <label class="f">Paint where the photo is</label>
+        <div class="seg" id="paintSeg" style="--n:2"><button data-v="dark" aria-pressed="true">Dark</button><button data-v="light" aria-pressed="false">Light</button></div>
+        <div class="sl"><span>Detail</span><input type="range" id="rDetail" min="9" max="34" value="20"></div>
+        <div class="sl"><span>Contrast</span><input type="range" id="rContrast" min="0" max="100" value="50"></div>
+        <div class="sl"><span>Amount</span><input type="range" id="rAmount" min="0" max="100" value="50"></div>
+        <div class="sl"><span>Outline</span><input type="range" id="rEdge" min="0" max="100" value="45"></div>
+        <div class="sl"><span>Focus centre</span><input type="range" id="rFocus" min="0" max="100" value="0"></div>
+      </div>
+      <button class="btn" id="bPhotoOff" style="margin-top:12px;width:100%">Remove photo</button>
+    </div>
+    <p class="note">The photo becomes a Warli layer under your stamps, so you can combine both. It stays in your browser; nothing is uploaded.</p>
+  </div>
+
+  <div id="pane_describe" role="tabpanel" hidden>
+    <style>
+      textarea{width:100%;min-height:96px;resize:vertical;background:#1c120d;border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.45}
+      textarea:focus{outline:2px solid var(--accent)}
+      .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+      .chip{border:1px solid var(--line);background:none;border-radius:99px;padding:4px 10px;font-size:12.5px;color:var(--muted);cursor:pointer;text-align:left}
+      .chip:hover{border-color:var(--accent);color:var(--cream)}
+      .chk{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:13px;cursor:pointer}
+    </style>
+    <label class="f" for="desc" style="margin-top:0">Describe the painting</label>
+    <textarea id="desc" maxlength="400">Villagers dancing in a circle at harvest time, with a peacock, two huts, a banyan tree and the sun</textarea>
+    <div class="chips" id="chips"></div>
+    <label class="chk"><input type="checkbox" id="keep"> Add to what's already on the canvas</label>
+    <button class="btn pri" id="goD" style="width:100%">Compose scene</button>
+    <p class="note">The scene is made of the same stamps, so you can rearrange, resize or delete anything afterwards. Claude plans the layout when available; otherwise a keyword composer does.</p>
+  </div>
+
+  <div id="pane_canvas" role="tabpanel" hidden>
+    <style>
+      .sws{display:flex;gap:8px;flex-wrap:wrap}
+      .sw{width:32px;height:32px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+      .sw[aria-pressed=true]{border-color:var(--cream);box-shadow:0 0 0 2px var(--panel) inset}
+    </style>
+    <label class="f" style="margin-top:0">Wall colour</label>
+    <div class="sws" id="sws"></div>
+    <label class="chk"><input type="checkbox" id="frame" checked> Traditional border</label>
+    <div style="display:grid;gap:8px;margin-top:14px">
+      <button class="btn" id="bReseed">Re-roll hand wobble and tree shapes</button>
+      <button class="btn" id="bClear">Clear all stamps</button>
+    </div>
+    <p class="note" id="noDl" hidden>Saving files isn't available in this view: right-click or long-press the picture to save it.</p>
+    <p class="note">Shortcuts (click the canvas first): arrows nudge, [ ] rotate, + − resize, D duplicate, F flip, PageUp/PageDown layer order, Delete removes. Ctrl+Z undoes.</p>
+  </div>
+</section>
+
+<section aria-label="Canvas">
+  <style>
+    .stage{max-width:760px;margin:0 auto}
+    @media(min-width:901px){.stage{position:sticky;top:10px}}
+    canvas#art{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:6px;box-shadow:0 18px 50px #0009;touch-action:none;outline:none;cursor:default}
+    canvas#art:focus-visible{box-shadow:0 0 0 2px var(--accent),0 18px 50px #0009}
+    .tool{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+    .tool.off .tctl{opacity:.35;pointer-events:none}
+    .trow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    #selName{font-weight:700;margin-right:auto;min-width:0}
+    .tl{display:grid;grid-template-columns:58px 1fr 52px;gap:8px;align-items:center;margin-top:8px;font-size:12.5px;color:var(--muted)}
+    .tl output{text-align:right;color:var(--cream)}
+    .tool .btn{padding:5px 10px;font-size:13px}
+    #status{color:var(--muted);font-size:12.5px;min-height:20px;margin-top:8px}
+    #tHint{margin:6px 0 0;color:var(--muted);font-size:12.5px}
+  </style>
+  <div class="stage">
+    <canvas id="art" width="1000" height="1000" tabindex="0" role="img" aria-label="Warli painting canvas. Click an item to select it."></canvas>
+    <div class="tool off" id="tool">
+      <div class="trow"><span id="selName">Nothing selected</span>
+        <span class="trow tctl">
+          <button class="btn" id="bFlip" title="Mirror (F)">Flip</button>
+          <button class="btn" id="bShape" title="Different tree shape or wobble">Reshape</button>
+          <button class="btn" id="bDup" title="Duplicate (D)">Copy</button>
+          <button class="btn" id="bFront" title="Bring to front">Front</button>
+          <button class="btn" id="bBack" title="Send to back">Back</button>
+          <button class="btn" id="bDel" title="Delete">Delete</button>
+        </span></div>
+      <div class="tctl">
+        <div class="tl"><span>Size</span><input type="range" id="rSize" min="20" max="900" value="150"><output id="vSize">150</output></div>
+        <div class="tl"><span>Rotate</span><input type="range" id="rRot" min="-180" max="180" value="0"><output id="vRot">0°</output></div>
+        <div class="tl" id="rowN" hidden><span>Count</span><input type="range" id="rN" min="2" max="12" value="5"><output id="vN">5</output></div>
+        <div class="tl" id="rowW" hidden><span>Width</span><input type="range" id="rW" min="30" max="260" value="100"><output id="vW">100%</output></div>
+      </div>
+      <p id="tHint">Click anything on the canvas to select it. Drag to move, drag a corner to resize, drag the top dot to rotate.</p>
+    </div>
+    <div id="status" role="status" aria-live="polite"></div>
+  </div>
+</section>
+</main>
+<script src="core.js"></script>
+<script src="people.js"></script>
+<script src="animals.js"></script>
+<script src="nature.js"></script>
+<script src="things.js"></script>
+<script src="photo.js"></script>
+<script src="compose.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
